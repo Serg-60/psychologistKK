@@ -402,9 +402,39 @@ menu.addEventListener('click', (e) => {
   });
 })();
 
-/* ── 10. CONTACT FORM → Telegram Bot ────────
-   Замінити BOT_TOKEN і CHAT_ID на реальні.
-   Отримати CHAT_ID: написати боту @userinfobot
+/* ── 10. МАК КАРТА — touch flip ─────────────
+─────────────────────────────────────────── */
+(function initMakCard() {
+  const card = document.getElementById('mak-card');
+  if (!card) return;
+
+  // Touch-пристрої: клік перевертає
+  card.addEventListener('click', () => {
+    card.classList.toggle('flipped');
+    const isFlipped = card.classList.contains('flipped');
+    card.setAttribute('aria-label',
+      isFlipped
+        ? 'Карта дня — натисни, щоб повернути'
+        : 'Карта дня — натисни, щоб перегорнути'
+    );
+  });
+
+  // Клавіатура
+  card.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      card.click();
+    }
+  });
+
+  // Посилання на зворотньому боці — зупинити bubble
+  // щоб клік по соцмережах не перевертав карту назад
+  card.querySelectorAll('.mak-social-link, .mak-cta-btn').forEach(link => {
+    link.addEventListener('click', e => e.stopPropagation());
+  });
+})();
+
+/* ── 11. CONTACT FORM → Telegram Bot ────────
 ─────────────────────────────────────────── */
 (function initContactForm() {
   const form      = document.getElementById('contact-form');
@@ -413,8 +443,20 @@ menu.addEventListener('click', (e) => {
   if (!form) return;
 
   // ⚠️ ЗАМІНИТИ на реальні значення:
-  const BOT_TOKEN = 'YOUR_BOT_TOKEN';   // від @BotFather
-  const CHAT_ID   = 'YOUR_CHAT_ID';     // від @userinfobot
+  const BOT_TOKEN = 'YOUR_BOT_TOKEN';
+  const CHAT_ID   = 'YOUR_CHAT_ID';
+
+  const nameInput    = document.getElementById('cf-name');
+  const contactInput = document.getElementById('cf-contact');
+  const messageInput = document.getElementById('cf-message');
+  const errName      = document.getElementById('err-name');
+  const errContact   = document.getElementById('err-contact');
+
+  const setError = (input, errEl, show) => {
+    input.classList.toggle('invalid', show);
+    errEl.hidden = !show;
+    input.setAttribute('aria-invalid', show ? 'true' : 'false');
+  };
 
   const setStatus = (msg, type) => {
     statusEl.textContent = msg;
@@ -422,29 +464,36 @@ menu.addEventListener('click', (e) => {
     statusEl.hidden      = false;
   };
 
+  // Live validation — clear error on input
+  nameInput.addEventListener('input', () => {
+    if (nameInput.value.trim()) setError(nameInput, errName, false);
+  });
+  contactInput.addEventListener('input', () => {
+    if (contactInput.value.trim()) setError(contactInput, errContact, false);
+  });
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
 
-    const name    = form.querySelector('#cf-name').value.trim();
-    const contact = form.querySelector('#cf-contact').value.trim();
-    const email   = form.querySelector('#cf-email').value.trim();
-    const message = form.querySelector('#cf-message').value.trim();
+    const name    = nameInput.value.trim();
+    const contact = contactInput.value.trim();
+    const message = messageInput.value.trim();
 
-    if (!name || !email || !message) {
-      setStatus('Будь ласка, заповни всі обовʼязкові поля.', 'error');
-      return;
-    }
+    // Validate
+    let valid = true;
+    if (!name)    { setError(nameInput, errName, true);       valid = false; }
+    if (!contact) { setError(contactInput, errContact, true); valid = false; }
+    if (!valid) return;
 
     submitBtn.disabled = true;
-    submitBtn.querySelector('.btn-label').hidden  = true;
+    submitBtn.querySelector('.btn-label').hidden   = true;
     submitBtn.querySelector('.btn-sending').hidden = false;
     statusEl.hidden = true;
 
     const text = `📩 Нове повідомлення з сайту «Твій простір»\n\n`
       + `👤 Імʼя: ${name}\n`
-      + `📧 Email: ${email}\n`
-      + `💬 Контакт: ${contact || '—'}\n\n`
-      + `📝 Повідомлення:\n${message}`;
+      + `💬 Instagram / Telegram: ${contact}\n`
+      + (message ? `\n📝 Повідомлення:\n${message}` : '');
 
     try {
       const res = await fetch(
@@ -452,7 +501,7 @@ menu.addEventListener('click', (e) => {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ chat_id: CHAT_ID, text, parse_mode: 'HTML' })
+          body: JSON.stringify({ chat_id: CHAT_ID, text })
         }
       );
       const data = await res.json();
@@ -460,15 +509,17 @@ menu.addEventListener('click', (e) => {
       if (data.ok) {
         setStatus('Дякую! Повідомлення надіслано. Відповім протягом доби 🌿', 'success');
         form.reset();
+        setError(nameInput, errName, false);
+        setError(contactInput, errContact, false);
       } else {
-        throw new Error(data.description || 'Telegram API error');
+        throw new Error(data.description);
       }
     } catch (err) {
       console.error(err);
-      setStatus('Щось пішло не так. Напиши мені напряму — посилання вище.', 'error');
+      setStatus('Щось пішло не так. Напиши мені напряму в Instagram або Telegram.', 'error');
     } finally {
       submitBtn.disabled = false;
-      submitBtn.querySelector('.btn-label').hidden  = false;
+      submitBtn.querySelector('.btn-label').hidden   = false;
       submitBtn.querySelector('.btn-sending').hidden = true;
     }
   });
