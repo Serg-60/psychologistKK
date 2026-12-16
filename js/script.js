@@ -16,7 +16,7 @@
 
   if (prefersReduced || alreadySeen) return;
 
-  document.body.classList.add('js-ready');
+  // document.body.classList.add('js-ready');
 
   const revealEls = Array.from(document.querySelectorAll('.js-reveal'));
   revealEls.sort((a, b) => Number(a.dataset.delay) - Number(b.dataset.delay));
@@ -195,109 +195,121 @@ menu.addEventListener('click', (e) => {
 })();
 
 
-/* ── 5. CERTIFICATES CAROUSEL ────────────────
-   - Prev / Next buttons
-   - Dot navigation
-   - Keyboard: arrow keys
-   - Touch: swipe support
-   - Card flip on click / Enter / Space
+/* ── 5. СЕРТИФІКАТИ — список + перегляд ──────
+   Відкриття: фото «вилітає» з натиснутого рядка.
+   Закриття: хрестик, клік поза фото, Esc, кнопка
+   «Повернутися до списку». Фото повертається в рядок.
 ─────────────────────────────────────────── */
-(function initCertCarousel() {
-  const track    = document.getElementById('cert-track');
-  const dotsWrap = document.getElementById('cert-dots');
-  const prevBtn  = document.getElementById('cert-prev');
-  const nextBtn  = document.getElementById('cert-next');
-  if (!track) return;
+(function initCertLightbox() {
+  const dlg     = document.getElementById('cert-lightbox');
+  const panel   = document.getElementById('cert-lb-panel');
+  const img     = document.getElementById('cert-lb-img');
+  const titleEl = document.getElementById('cert-lb-title');
+  const dateEl  = document.getElementById('cert-lb-date');
+  const closeBtn = document.getElementById('cert-lb-close');
+  const backBtn  = document.getElementById('cert-lb-back');
+  const items   = document.querySelectorAll('.cert-item');
+  if (!dlg || !panel || !items.length) return;
 
-  const slides = Array.from(track.querySelectorAll('.cert-slide'));
-  const cards  = Array.from(track.querySelectorAll('.cert-card'));
-  let current  = 0;
-  let touching = false;
-  let touchStartX = 0;
-
-  // Build dots
-  slides.forEach((_, i) => {
-    const dot = document.createElement('button');
-    dot.className = 'cert-dot' + (i === 0 ? ' active' : '');
-    dot.setAttribute('role', 'tab');
-    dot.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
-    dot.setAttribute('aria-label', `Сертифікат ${i + 1}`);
-    dot.addEventListener('click', () => goTo(i));
-    dotsWrap.appendChild(dot);
-  });
-
-  const getDots = () => Array.from(dotsWrap.querySelectorAll('.cert-dot'));
-
-  function goTo(idx) {
-    // Flip back any open card
-    cards.forEach(c => c.classList.remove('flipped'));
-
-    current = (idx + slides.length) % slides.length;
-    track.style.transform = `translateX(-${current * 100}%)`;
-
-    // Update dots
-    getDots().forEach((dot, i) => {
-      dot.classList.toggle('active', i === current);
-      dot.setAttribute('aria-selected', i === current ? 'true' : 'false');
-    });
-
-    // Update buttons
-    prevBtn.disabled = false;
-    nextBtn.disabled = false;
+  // Запасний варіант для дуже старих браузерів: просто відкрити фото
+  if (typeof dlg.showModal !== 'function') {
+    items.forEach(btn => btn.addEventListener('click', () => window.open(btn.dataset.src, '_blank', 'noopener')));
+    return;
   }
 
-  prevBtn?.addEventListener('click', () => goTo(current - 1));
-  nextBtn?.addEventListener('click', () => goTo(current + 1));
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let lastTrigger = null;
+  let closing = false;
 
-  // Keyboard navigation on carousel
-  track.addEventListener('keydown', e => {
-    if (e.key === 'ArrowLeft')  goTo(current - 1);
-    if (e.key === 'ArrowRight') goTo(current + 1);
+  // Прогрів фото при наведенні, щоб відкриття було миттєвим
+  const preload = btn => { const i = new Image(); i.src = btn.dataset.src; };
+  items.forEach(btn => {
+    btn.addEventListener('pointerenter', () => preload(btn), { once: true });
+    btn.addEventListener('focus',        () => preload(btn), { once: true });
   });
 
-  // Touch / swipe
-  track.addEventListener('touchstart', e => {
-    touching = true;
-    touchStartX = e.touches[0].clientX;
-  }, { passive: true });
-
-  track.addEventListener('touchend', e => {
-    if (!touching) return;
-    touching = false;
-    const diff = touchStartX - e.changedTouches[0].clientX;
-    if (Math.abs(diff) > 40) goTo(current + (diff > 0 ? 1 : -1));
-  }, { passive: true });
-
-  // Card flip
-  cards.forEach(card => {
-    // Click
-    card.addEventListener('click', () => {
-      card.classList.toggle('flipped');
-    });
-    // Keyboard
-    card.setAttribute('tabindex', '0');
-    card.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        card.classList.toggle('flipped');
-      }
-    });
-  });
-
-  // Auto-advance (pauses on hover / focus)
-  let autoTimer;
-  const startAuto = () => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    autoTimer = setInterval(() => goTo(current + 1), 5000);
+  // Зсув і зменшення панелі до центру натиснутого рядка
+  const originTransform = () => {
+    if (!lastTrigger) return 'none';
+    const from = lastTrigger.getBoundingClientRect();
+    const to   = panel.getBoundingClientRect();
+    const dx = (from.left + from.width  / 2) - (to.left + to.width  / 2);
+    const dy = (from.top  + from.height / 2) - (to.top  + to.height / 2);
+    return `translate(${dx}px, ${dy}px) scale(.3)`;
   };
-  const stopAuto = () => clearInterval(autoTimer);
 
-  track.closest('.cert-carousel')?.addEventListener('mouseenter', stopAuto);
-  track.closest('.cert-carousel')?.addEventListener('mouseleave', startAuto);
-  track.closest('.cert-carousel')?.addEventListener('focusin',    stopAuto);
-  track.closest('.cert-carousel')?.addEventListener('focusout',   startAuto);
+  const open = btn => {
+    lastTrigger = btn;
+    img.src = btn.dataset.src;
+    img.alt = btn.dataset.alt || btn.dataset.title || '';
+    titleEl.textContent = btn.dataset.title || '';
+    dateEl.textContent  = btn.dataset.date  || '';
 
-  startAuto();
+    panel.style.opacity = '0';                  // ховаємо, доки фото не готове
+    document.documentElement.classList.add('cert-open');
+    dlg.showModal();
+
+    const ready = img.decode ? img.decode().catch(() => {}) : Promise.resolve();
+    ready.then(() => requestAnimationFrame(() => {
+      const frames = reduce
+        ? [{ opacity: 0 }, { opacity: 1 }]
+        : [{ opacity: 0, transform: originTransform() }, { opacity: 1, transform: 'none' }];
+      panel.style.opacity = '';
+      panel.animate(frames, {
+        duration: reduce ? 200 : 650,
+        easing: 'cubic-bezier(.2,.8,.2,1)'
+      });
+    }));
+  };
+
+  const finish = () => {
+    panel.getAnimations().forEach(a => a.cancel());
+    dlg.close();
+    dlg.classList.remove('is-closing');
+    document.documentElement.classList.remove('cert-open');
+    closing = false;
+
+    if (lastTrigger) {
+      lastTrigger.focus({ preventScroll: true });
+      // Делікатне повернення до списку: плавно підкручуємо рядок у видиму зону
+      lastTrigger.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+      lastTrigger.classList.add('is-returned');
+      const t = lastTrigger;
+      setTimeout(() => t.classList.remove('is-returned'), 1900);
+    }
+  };
+
+  const close = () => {
+    if (closing || !dlg.open) return;
+    closing = true;
+    dlg.classList.add('is-closing');
+
+    const frames = reduce
+      ? [{ opacity: 1 }, { opacity: 0 }]
+      : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: originTransform() }];
+
+    const anim = panel.animate(frames, {
+      duration: reduce ? 150 : 480,
+      easing: 'cubic-bezier(.5,0,.75,0)',
+      fill: 'forwards'
+    });
+    anim.onfinish = finish;
+  };
+
+  items.forEach(btn => btn.addEventListener('click', () => open(btn)));
+  closeBtn.addEventListener('click', close);
+  backBtn.addEventListener('click', close);
+
+  // Клік поза фото (по затемненню або полях)
+  dlg.addEventListener('click', e => {
+    if (!e.target.closest('.cert-lightbox__panel, .cert-lightbox__close')) close();
+  });
+
+  // Esc: гасимо різке закриття браузера й закриваємо плавно
+  dlg.addEventListener('cancel', e => {
+    e.preventDefault();
+    close();
+  });
 })();
 
 
@@ -317,30 +329,6 @@ menu.addEventListener('click', (e) => {
       }
     });
   });
-})();
-
-
-/* ── 7. VIDEO FALLBACK ───────────────────────
-   Shows poster if autoplay fails or video errors.
-─────────────────────────────────────────── */
-(function initVideoFallback() {
-  const video = document.querySelector('.hero-video');
-  if (!video) return;
-
-  const ensurePoster = () => {
-    if (!video.paused) return;
-    // Video is not playing — poster is already shown by default via HTML poster attr
-    video.setAttribute('poster', video.getAttribute('poster') || 'assets/hero-poster.jpg');
-  };
-
-  video.addEventListener('error',  ensurePoster);
-  video.addEventListener('stalled', ensurePoster);
-
-  // If autoplay is blocked (returns rejected promise)
-  const playPromise = video.play();
-  if (playPromise !== undefined) {
-    playPromise.catch(() => ensurePoster());
-  }
 })();
 
 
@@ -376,10 +364,37 @@ menu.addEventListener('click', (e) => {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   const style = document.createElement('style');
-  style.textContent = `
-    .section-reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.6s ease, transform 0.6s ease; }
-    .section-reveal.in-view { opacity: 1; transform: none; }
-  `;
+style.textContent = `
+  /* Початковий стан */
+  .section-reveal {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+
+  /* Поява елемента */
+  .section-reveal.in-view {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Плавні переходи карток */
+  .service-card.section-reveal {
+    transition:
+      opacity 0.6s ease,
+      transform 0.4s ease,
+      box-shadow 0.5s ease;
+  }
+
+  /* Підняття картки та тінь */
+  .service-card.section-reveal.in-view:hover {
+    transform: translateY(-3px);
+    box-shadow: 10px 10px 28px #828383,
+               -2px -2px 28px #e3e3e3;
+  }
+`;
+
+  
   document.head.appendChild(style);
 
   const targets = document.querySelectorAll(
@@ -402,36 +417,189 @@ menu.addEventListener('click', (e) => {
   });
 })();
 
-/* ── 10. МАК КАРТА — touch flip ─────────────
+/* ── 10. МАК КАРТА ДНЯ — колода ─────────────
+   Випадкова карта, перевертання, 3 запитання.
+   Щоб підставити справжню МАК-картку: додай у
+   об'єкт карти поле img: 'assets/mak/1.jpg'
 ─────────────────────────────────────────── */
-(function initMakCard() {
-  const card = document.getElementById('mak-card');
-  if (!card) return;
+(function initMakDeck() {
+  const lift    = document.getElementById('mak-lift');
+  const card    = document.getElementById('mak-card');
+  const front   = document.getElementById('mak-front');
+  const back    = document.getElementById('mak-back');
+  const flipBtn = document.getElementById('mak-flip');
+  const another = document.getElementById('mak-another');
+  const artEl   = document.getElementById('mak-art');
+  const titleEl = document.getElementById('mak-title');
+  const backTitle = document.getElementById('mak-back-title');
+  const qList   = document.getElementById('mak-questions');
+  if (!card || !flipBtn || !another) return;
 
-  // Touch-пристрої: клік перевертає
-  card.addEventListener('click', () => {
-    card.classList.toggle('flipped');
-    const isFlipped = card.classList.contains('flipped');
-    card.setAttribute('aria-label',
-      isFlipped
-        ? 'Карта дня — натисни, щоб повернути'
-        : 'Карта дня — натисни, щоб перегорнути'
-    );
-  });
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const TURN = reduce ? 0 : 1000;
+  const HALF = reduce ? 0 : 650;
 
-  // Клавіатура
-  card.addEventListener('keydown', e => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      card.click();
+  /* ── Малюнки карт (SVG, палітра сайту) ── */
+  const MOTIFS = {
+    door: c => `
+      <path d="M72 205V118a28 28 0 0 1 56 0v87z" fill="${c}" opacity=".92"/>
+      <circle cx="118" cy="164" r="3" fill="#F7F3EC"/>
+      <path d="M40 205h120" stroke="${c}" stroke-width="2" opacity=".6"/>
+      <g stroke="${c}" stroke-width="1.6" opacity=".4" stroke-linecap="round">
+        <path d="M100 56v20M68 70l12 15M132 70l-12 15"/>
+      </g>`,
+    wave: c => `
+      <circle cx="142" cy="78" r="22" fill="${c}" opacity=".75"/>
+      <g fill="none" stroke="${c}" stroke-linecap="round">
+        <path d="M0 140q25-22 50 0t50 0t50 0t50 0" stroke-width="3"/>
+        <path d="M0 168q25-22 50 0t50 0t50 0t50 0" stroke-width="3" opacity=".7"/>
+        <path d="M0 196q25-22 50 0t50 0t50 0t50 0" stroke-width="3" opacity=".45"/>
+      </g>`,
+    tree: c => `
+      <rect x="96" y="150" width="8" height="62" rx="3" fill="${c}"/>
+      <circle cx="100" cy="112" r="34" fill="${c}" opacity=".95"/>
+      <circle cx="76"  cy="134" r="24" fill="${c}" opacity=".85"/>
+      <circle cx="124" cy="134" r="24" fill="${c}" opacity=".85"/>
+      <path d="M50 212h100" stroke="${c}" stroke-width="2" opacity=".5"/>`,
+    path: c => `
+      <circle cx="100" cy="72" r="20" fill="${c}" opacity=".75"/>
+      <path d="M100 218C58 192 142 168 100 142C70 124 122 108 100 94"
+            fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round" opacity=".88"/>`,
+    moon: c => `
+      <mask id="mak-moon-mask">
+        <rect width="200" height="260" fill="#fff"/>
+        <circle cx="122" cy="102" r="42" fill="#000"/>
+      </mask>
+      <circle cx="92" cy="112" r="50" fill="${c}" mask="url(#mak-moon-mask)"/>
+      <g fill="${c}" opacity=".8">
+        <circle cx="150" cy="60" r="2.2"/><circle cx="46" cy="64" r="1.8"/>
+        <circle cx="160" cy="170" r="2"/><circle cx="60" cy="190" r="1.6"/>
+      </g>`,
+    key: c => `
+      <circle cx="100" cy="98" r="24" fill="none" stroke="${c}" stroke-width="7"/>
+      <rect x="97" y="122" width="6" height="84" rx="3" fill="${c}"/>
+      <rect x="103" y="176" width="20" height="6" rx="3" fill="${c}"/>
+      <rect x="103" y="192" width="13" height="6" rx="3" fill="${c}"/>`
+  };
+
+  const svgFor = ({ palette: [a, b, c], motif }) => `
+    <svg viewBox="0 0 200 260" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="mak-bg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/>
+        </linearGradient>
+      </defs>
+      <rect width="200" height="260" fill="url(#mak-bg)"/>
+      <circle cx="100" cy="130" r="120" fill="#fff" opacity=".08"/>
+      ${MOTIFS[motif](c)}
+    </svg>`;
+
+  /* ── Колода ── */
+  const CARDS = [
+    { img: 'assets/mak/2.jpg', title: 'Двері', motif: 'door', palette: ['#E9D9C9', '#C98791', '#793F4C'],
+      q: ['Що ти відчуваєш, дивлячись на ці двері?',
+          'Що, як тобі здається, може бути по той бік?',
+          'До чого ти готова наблизитися — у своєму темпі?'] },
+    { img: 'assets/mak/1.jpg', title: 'Сяйво', motif: 'wave', palette: ['#D8E4D3', '#A8B8A1', '#29483F'],
+      q: ['Який настрій передає це зображення?',
+          'Що в твоєму житті зараз схоже на цей рух?',
+          'Що допомагає тобі відчувати опору, коли все рухається?'] },
+    { img: 'assets/mak/5.jpg', title: 'Рівновага', motif: 'tree', palette: ['#F0EBE1', '#A8B8A1', '#29483F'],
+      q: ['Що для тебе означає опора?',
+          'Яка частина тебе зараз потребує більше живлення?',
+          'Що ти хотіла б дозволити собі виростити?'] },
+    { img: 'assets/mak/6.jpg', title: 'Місток', motif: 'path', palette: ['#F3E3D0', '#C4A66A', '#793F4C'],
+      q: ['Куди, як тобі здається, веде ця дорога?',
+          'Який твій крок зараз — швидкий, повільний чи зупинка?',
+          'Що б ти хотіла взяти із собою, а що залишити?'] },
+    { img: 'assets/mak/3.jpg', title: 'Мета', motif: 'moon', palette: ['#29483F', '#1b312b', '#F0E2BE'],
+      q: ['Що ти помічаєш у цій тиші?',
+          'Про що ти давно не давала собі часу подумати?',
+          'Що тобі потрібно сьогодні, щоб відпочити?'] },
+    { img: 'assets/mak/4.jpg',title: 'Лабіринт', motif: 'key', palette: ['#E7D3D6', '#C98791', '#29483F'],
+      q: ['Що, на твою думку, може відкрити цей ключ?',
+          'Чого тобі зараз бракує, щоб зробити маленький крок?',
+          'Яке слово спадає на думку першим?'] }
+  ];
+
+  let queue = [];
+  let current = null;
+  let busy = false;
+
+  const shuffle = arr => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
     }
+    return arr;
+  };
+
+  // Випадкова карта без повторів, доки не пройдена вся колода
+  const draw = () => {
+    if (!queue.length) {
+      queue = shuffle(CARDS.slice());
+      if (queue.length > 1 && queue[queue.length - 1] === current) {
+        queue.unshift(queue.pop());
+      }
+    }
+    return queue.pop();
+  };
+
+  const render = c => {
+    current = c;
+    artEl.innerHTML = c.img
+      ? `<img src="${c.img}" alt="" />`
+      : svgFor(c);
+    titleEl.textContent = c.title;
+    backTitle.textContent = c.title;
+    qList.innerHTML = c.q.map(t => `<li>${t}</li>`).join('');
+    flipBtn.setAttribute('aria-label', `Карта дня: ${c.title}. Перегорнути карту`);
+  };
+
+  const setFlipped = flipped => {
+    card.classList.toggle('flipped', flipped);
+    flipBtn.setAttribute('aria-expanded', String(flipped));
+    front.inert = flipped;
+    back.inert  = !flipped;
+    lift.classList.remove('is-turning');
+    void lift.offsetWidth;               // перезапуск анімації
+    lift.classList.add('is-turning');
+    setTimeout(() => lift.classList.remove('is-turning'), TURN);
+    if (flipped) setTimeout(() => back.focus({ preventScroll: true }), HALF);
+  };
+
+  flipBtn.addEventListener('click', () => {
+    if (busy || card.classList.contains('flipped')) return;
+    setFlipped(true);
   });
 
-  // Посилання на зворотньому боці — зупинити bubble
-  // щоб клік по соцмережах не перевертав карту назад
-  card.querySelectorAll('.mak-social-link, .mak-cta-btn').forEach(link => {
-    link.addEventListener('click', e => e.stopPropagation());
+  another.addEventListener('click', () => {
+    if (busy) return;
+    busy = true;
+    another.disabled = true;
+
+    const wasFlipped = card.classList.contains('flipped');
+    if (wasFlipped) setFlipped(false);
+
+    // Змінюємо карту, коли вона повернута «спиною» до нас
+    setTimeout(() => {
+      render(draw());
+      lift.classList.remove('is-shuffling');
+      void lift.offsetWidth;
+      if (!reduce) lift.classList.add('is-shuffling');
+      setTimeout(() => {
+        lift.classList.remove('is-shuffling');
+        busy = false;
+        another.disabled = false;
+        flipBtn.focus({ preventScroll: true });
+      }, reduce ? 0 : 550);
+    }, wasFlipped ? HALF : 0);
   });
+
+  // Старт
+  render(draw());
+  front.inert = false;
+  back.inert  = true;
 })();
 
 /* ── 11. CONTACT FORM → Telegram Bot ────────
@@ -523,4 +691,77 @@ menu.addEventListener('click', (e) => {
       submitBtn.querySelector('.btn-sending').hidden = true;
     }
   });
+})();
+
+/* ── HERO STRIP — запитання, що змінюються ───
+   Лише на великих екранах. Пауза при наведенні,
+   фокусі, у фоновій вкладці та за кнопкою.
+─────────────────────────────────────────── */
+(function initHeroStrip() {
+  const strip    = document.getElementById('hero-strip');
+  const list     = document.getElementById('strip-list');
+  const dotsWrap = document.getElementById('strip-dots');
+  const pauseBtn = document.getElementById('strip-pause');
+  if (!strip || !list || !dotsWrap || !pauseBtn) return;
+
+  const items = Array.from(list.children);
+  if (items.length < 2) return;
+
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wide   = window.matchMedia('(min-width: 901px)');
+  const INTERVAL = 4500;
+
+  let index = 0;
+  let timer = null;
+  let userPaused = false;
+  let hoverPaused = false;
+
+  const dots = items.map((_, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'hero__strip-dot';
+    b.setAttribute('aria-label', `Запитання ${i + 1} з ${items.length}`);
+    b.addEventListener('click', () => { show(i); restart(); });
+    dotsWrap.appendChild(b);
+    return b;
+  });
+
+  function show(i) {
+    index = (i + items.length) % items.length;
+    items.forEach((li, k) => li.classList.toggle('is-active', k === index));
+    dots.forEach((d, k) => {
+      d.classList.toggle('is-active', k === index);
+      d.setAttribute('aria-current', k === index ? 'true' : 'false');
+    });
+  }
+
+  const canRun = () => !reduce && wide.matches && !userPaused && !hoverPaused && !document.hidden;
+  function stop()  { clearInterval(timer); timer = null; }
+  function start() { if (!timer && canRun()) timer = setInterval(() => show(index + 1), INTERVAL); }
+  function restart() { stop(); start(); }
+
+  // Кнопка паузи (при reduced-motion автозміни немає, тож кнопка не потрібна)
+  if (!reduce) {
+    pauseBtn.hidden = false;
+    pauseBtn.addEventListener('click', () => {
+      userPaused = !userPaused;
+      pauseBtn.classList.toggle('is-paused', userPaused);
+      pauseBtn.setAttribute('aria-label',
+        userPaused ? 'Відновити зміну запитань' : 'Зупинити зміну запитань');
+      userPaused ? stop() : start();
+    });
+  }
+
+  // Пауза при наведенні та фокусі
+  strip.addEventListener('mouseenter', () => { hoverPaused = true;  stop(); });
+  strip.addEventListener('mouseleave', () => { hoverPaused = false; start(); });
+  strip.addEventListener('focusin',    () => { hoverPaused = true;  stop(); });
+  strip.addEventListener('focusout',   () => { hoverPaused = false; start(); });
+
+  // Вкладка у фоні та зміна ширини вікна
+  document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+  wide.addEventListener('change', () => (wide.matches ? start() : stop()));
+
+  show(0);
+  start();
 })();

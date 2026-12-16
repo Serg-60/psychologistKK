@@ -19,7 +19,9 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="css/style.css" />
-    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <!-- <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" /> -->
+        <!-- Favicon placeholder -->
+    <link  rel="icon" href="assets/logo-svg.svg" type="image/svg+xml" />
   </head>
   <body>
     <!-- Мінімальний хедер з кнопкою назад -->
@@ -28,7 +30,7 @@
         <a href="index.html" aria-label="Твій простір — на головну">
           <img class="brand-about" src="assets/logo-nav.jpg" />
         </a>
-        <a href="index.html" style="width: auto;" class="btn btn-outline btn-back">← Назад</a>
+        <a href="index.html#about" style="width: auto;" class="btn btn-outline btn-back">← Назад</a>
       </div>
     </header>
 
@@ -38,17 +40,14 @@
           <div class="about-page-media">
             <div class="about-portrait-frame about-portrait-frame--large">
               <!-- <a style="width: 500px; height: 500px;"><img  src="assets/Kurus_Katiy_about-fas.jpg"/></a> -->
-              <video
-                class="about-video"
-                aria-hidden="true"
-                autoplay
-                muted
-                playsinline
-                poster="assets/Kurus_Katiy_about-fas.jpg"
-                preload="none"
-              >
-                <source src="assets/deo-about.mp4" type="video/mp4" />
-              </video>
+             <img
+      class="hero__img"
+      src="assets/KK-for-about.jpg"
+      alt="Катерина Курус усміхається в затишній світлій кімнаті."
+      width="1010"
+      height="1262"
+      fetchpriority="high"
+      decoding="async"/>
             </div>
           </div>
 
@@ -56,49 +55,28 @@
             <p class="section-eyebrow">Про мене</p>
             <h1 id="about-page-title" class="section-title">Катерина Курус</h1>
 
+
             <div class="about-page-text">
-              <p>
-                Вітаю! Мене звати Катерина. Я створюю простір, у якому жінка
-                може виділити час для себе, уважніше поставитися до власних
-                переживань і дослідити те, що зараз має для неї значення.
-              </p>
-              <p>
-                У своїй практиці я використовую метафоричні асоціативні карти
-                (МАК) та гру самопізнання «Ліла». Ці формати допомагають
-                розглядати життєві теми через образи, запитання й особисті
-                асоціації.
-              </p>
-              <p>
-                Я не нав'язую готових тлумачень і не вирішую за людину, як їй
-                діяти. Для мене важливо створювати умови, у яких кожна жінка
-                може самостійно досліджувати власні думки, бажання та погляди на
-                ситуацію.
-              </p>
-              <p>
-                Я пройшла навчання з практичної психології, метафоричні
-                асоціативні карти (МАК), АРТ-терапії та «Ліли» — і маю
-                відповідні сертифікати. Продовжую поглиблювати знання й
-                розвивати практичні навички. Мені важливо чесно говорити про
-                свій досвід і межі послуг, які я пропоную.
-              </p>
-            </div>
+  <p>Вітаю! Мене звати Катерина. Я створюю простір, у якому жінка може виділити час для себе, уважніше прислухатися до власних переживань і дослідити те, що зараз має для неї значення.</p>
+
+  <p>Я навчалася в школі психології PSY BRAIN на базі Університету Григорія Сковороди в Переяславі. Пройшла курси «Практична психологія» (120 годин), «Метафоричні асоціативні карти» (90 годин) та «Арт-терапія» (90 годин). Також пройшла навчання за грою самопізнання «Ліла». Продовжую вчитися й розвивати практичні навички.</p>
+
+  <p> У своїй практиці я використовую метафоричні асоціативні карти (МАК) та гру самопізнання «Ліла». Ці формати допомагають розглядати життєві теми через образи, запитання й особисті асоціації.</p>
+
+  <p>У роботі мені важливі дві речі. <strong>Повага до твого темпу й меж</strong>: не потрібно поспішати, ділитися більшим, ніж хочеться, чи знаходити відповідь за одну зустріч. І <strong>добровільність</strong>: на будь-яке запитання можна не відповідати, а вправу чи зустріч можна зупинити в будь-який момент. Я не нав'язую <strong>тлумачень</strong> і не вирішую за тебе, як діяти. Висновки й рішення завжди залишаються за тобою.</p>
+
+  <p>Я чесно говорю про межі своєї практики: МАК і «Ліла» у моїх зустрічах є форматами самопізнання та рефлексії. Вони допомагають краще зрозуміти себе, але не замінюють психотерапевтичну роботу.Це не психотерапія, не діагностика й не медична допомога.</p>
+</div>
 
             <div class="about-values-row">
               <div class="about-value">
                 <span class="about-value-label">Повага</span>
-                <span class="about-value-desc">до твого темпу й меж</span>
               </div>
               <div class="about-value">
                 <span class="about-value-label">Добровільність</span>
-                <span class="about-value-desc"
-                  >ти завжди можеш відмовитися від будь-якого запитання</span
-                >
               </div>
               <div class="about-value">
                 <span class="about-value-label">Без трактувань</span>
-                <span class="about-value-desc"
-                  >твої образи — твоя сутність</span
-                >
               </div>
             </div>
 
@@ -113,7 +91,7 @@
     <footer class="site-footer" role="contentinfo">
       <div class="footer-inner">
         <p class="footer-copy">
-          © 2026 BiS. Твій простір ·
+          © 2026 Твій простір ·
           <a
             href="index.html"
             style="color: inherit; text-decoration: underline"
